@@ -1,13 +1,13 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
 const root=document.querySelector('#game'),scene=new THREE.Scene();scene.background=new THREE.Color(0x9aa9a5);scene.fog=new THREE.FogExp2(0xaab7b2,.012);
-const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,240),renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.autoUpdate=true;renderer.info.autoReset=true;renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.physicallyCorrectLights=true;root.appendChild(renderer.domElement);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,1200),renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.autoUpdate=true;renderer.info.autoReset=true;renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.physicallyCorrectLights=true;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdce5e2,0x384538,1.05));const fillLight=new THREE.DirectionalLight(0xc5d9d4,.42);fillLight.position.set(18,16,-22);scene.add(fillLight);const sun=new THREE.DirectionalLight(0xffe7ce,1.8);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;scene.add(sun);
 const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 function noiseTexture(base,variation,size=512){const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d'),im=x.createImageData(size,size);for(let i=0;i<im.data.length;i+=4){let n=(Math.random()-.5)*variation;im.data[i]=Math.max(0,base[0]+n);im.data[i+1]=Math.max(0,base[1]+n);im.data[i+2]=Math.max(0,base[2]+n);im.data[i+3]=255;}x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(24,24);t.colorSpace=THREE.SRGBColorSpace;return t;}
 const groundTexture=noiseTexture([91,112,67],38,1024);groundTexture.repeat.set(18,18);groundTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,roughness:1});
 
-const terrainGeo=new THREE.PlaneGeometry(240,240,100,100);const pos=terrainGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getY(i);pos.setZ(i,Math.sin(x*.045)*.24+Math.cos(z*.052)*.2+Math.sin((x+z)*.025)*.18);}terrainGeo.computeVertexNormals();const ground=new THREE.Mesh(terrainGeo,groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const terrainGeo=new THREE.PlaneGeometry(4000,4000,160,160);const pos=terrainGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getY(i);pos.setZ(i,Math.sin(x*.045)*.24+Math.cos(z*.052)*.2+Math.sin((x+z)*.025)*.18);}terrainGeo.computeVertexNormals();const ground=new THREE.Mesh(terrainGeo,groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 
 let seed=8137;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};const trunk=mat(0x574634),leaves=[mat(0x263f2d),mat(0x34543a),mat(0x466a45)],obstacles=[];
 const barkTexture=noiseTexture([103,77,53],58,512);barkTexture.repeat.set(2,5);barkTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
@@ -45,6 +45,38 @@ for(let x of [-.72,.72]){let lamp=new THREE.Mesh(new THREE.CylinderGeometry(.18,
 for(let x of [-1,1]){let mirror=box(jeep,.12,.12,.28,damageMat,x*1.08,1.78,.45);mirror.rotation.z=x*.15;}
 box(jeep,1.7,.12,.12,damageMat,0,2.23,-.15);
 const wheels=[];for(let x of [-1.08,1.08])for(let z of [-1.15,1.15]){let tire=new THREE.Group();let w=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.3,24),rubber);w.rotation.z=Math.PI/2;w.castShadow=true;tire.add(w);let hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.315,16),mat(0x85877e,.45));hub.rotation.z=Math.PI/2;tire.add(hub);tire.position.set(x,.55,z);jeep.add(tire);wheels.push(tire);}for(let x of [-.72,.72]){let l=new THREE.Mesh(new THREE.BoxGeometry(.35,.18,.08),mat(0xe6d8a0));l.position.set(x,1.12,1.82);jeep.add(l);}jeep.position.set(3,0,9);scene.add(jeep);
+
+const streamedChunks=new Map(),CHUNK_SIZE=90,CHUNK_RADIUS=2;
+function chunkKey(x,z){return x+','+z;}
+function buildChunk(cx,cz){
+ const group=new THREE.Group(),localObstacles=[];
+ for(let i=0;i<18;i++){
+  const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE;
+  const scale=.8+rand()*1.35,tree=new THREE.Group();tree.position.set(x,0,z);
+  const h=4.5*scale,tr=new THREE.Mesh(new THREE.CylinderGeometry(.2*scale,.32*scale,h,9),barkMat);tr.position.y=h/2;tr.castShadow=true;tree.add(tr);
+  for(let j=0;j<3;j++){const crown=new THREE.Mesh(new THREE.ConeGeometry((2.05-j*.25)*scale,3.5*scale,9),leaves[(i+j)%3]);crown.position.y=(3.2+j*1.05)*scale;crown.castShadow=true;tree.add(crown);}
+  group.add(tree);localObstacles.push({x,z,r:1.05*scale});
+ }
+ for(let i=0;i<24;i++){
+  const x=cx*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE,z=cz*CHUNK_SIZE+(rand()-.5)*CHUNK_SIZE;
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.25+rand()*.7,0),rockMat);rock.position.set(x,.12,z);rock.scale.set(1.4,.7,1);rock.rotation.set(rand(),rand(),rand());rock.castShadow=true;group.add(rock);
+ }
+ scene.add(group);streamedChunks.set(chunkKey(cx,cz),{group,localObstacles});
+}
+function updateWorldStreaming(){
+ const cx=Math.floor(player.position.x/CHUNK_SIZE),cz=Math.floor(player.position.z/CHUNK_SIZE),needed=new Set();
+ for(let x=cx-CHUNK_RADIUS;x<=cx+CHUNK_RADIUS;x++)for(let z=cz-CHUNK_RADIUS;z<=cz+CHUNK_RADIUS;z++){
+  const key=chunkKey(x,z);needed.add(key);
+  if(!streamedChunks.has(key) && (Math.abs(x)>0||Math.abs(z)>0))buildChunk(x,z);
+ }
+ for(const [key,chunk] of streamedChunks){if(!needed.has(key)){scene.remove(chunk.group);chunk.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});streamedChunks.delete(key);}}
+ obstacles.length=0;
+ for(const item of staticObstacles)obstacles.push(item);
+ for(const chunk of streamedChunks.values())for(const item of chunk.localObstacles)obstacles.push(item);
+}
+const staticObstacles=obstacles.slice();
+updateWorldStreaming();
+
 const damageBits=[];for(let i=0;i<4;i++){let p=new THREE.Mesh(new THREE.BoxGeometry(.4,.12,.08),damageMat);p.position.set((i%2?1:-1)*.7,1.4+(i%2)*.2,(i<2?1:-1)*.8);p.visible=false;jeep.add(p);damageBits.push(p);}
 const clues=new THREE.Group();scene.add(clues);for(let i=0;i<6;i++){let m=new THREE.Mesh(new THREE.RingGeometry(.12,.2,8),new THREE.MeshBasicMaterial({color:0xd5c49b}));m.rotation.x=-Math.PI/2;m.position.set(2+i*.65,.035,-5-i*2.3);clues.add(m);}clues.visible=false;
 const state={trail:false,tagged:false,charges:0,x:0,y:0,yaw:0,pitch:.18,inJeep:false,speed:0,damage:0};const toast=document.querySelector('#toast');function say(t){toast.textContent=t;toast.classList.add('show');clearTimeout(say.timer);say.timer=setTimeout(()=>toast.classList.remove('show'),1900);}function update(){document.querySelector('#task').textContent=state.tagged?'Wildlife safely tagged':state.trail?'Trail discovered':'Find animal tracks';document.querySelector('#count').textContent=state.tagged?'COMPLETE':state.trail?'DEER NEARBY':'0 / 3';document.querySelector('#fill').style.width=state.tagged?'100%':state.trail?'40%':'0%';document.querySelector('#ammo').textContent=state.charges;document.querySelector('#condition').textContent=Math.max(0,100-state.damage)+'%';}
@@ -63,10 +95,14 @@ const mistGeo=new THREE.BufferGeometry(),mistCount=420,mistPositions=new Float32
 for(let i=0;i<mistCount;i++){mistPositions[i*3]=(rand()-.5)*115;mistPositions[i*3+1]=.25+rand()*5;mistPositions[i*3+2]=(rand()-.5)*115;}
 mistGeo.setAttribute('position',new THREE.BufferAttribute(mistPositions,3));
 const mist=new THREE.Points(mistGeo,new THREE.PointsMaterial({color:0xdce5df,size:.11,transparent:true,opacity:.19,depthWrite:false,sizeAttenuation:true}));scene.add(mist);
-const clock=new THREE.Clock();function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04),mx=state.x,my=state.y;const elapsed=clock.elapsedTime;if(keys.w||keys.arrowup)my=-1;if(keys.s||keys.arrowdown)my=1;if(keys.a||keys.arrowleft)mx=-1;if(keys.d||keys.arrowright)mx=1;let active=state.inJeep?jeep:player;let moving=Math.abs(mx)+Math.abs(my)>.08;if(state.inJeep){if(my<0)state.speed=Math.min(15,state.speed+dt*9);else if(my>0)state.speed=Math.max(-5,state.speed-dt*12);else state.speed*=.985;if(mx)jeep.rotation.y-=mx*dt*1.55*Math.max(.35,Math.abs(state.speed)/7);let forward=new THREE.Vector3(Math.sin(jeep.rotation.y),0,Math.cos(jeep.rotation.y));let next=jeep.position.clone().addScaledVector(forward,state.speed*dt);let hit=collide(next,1.25);if(hit&&Math.abs(state.speed)>2){state.damage=Math.min(100,state.damage+Math.ceil(Math.abs(state.speed)*.8));state.speed*=-.28;damageBits[Math.min(3,Math.floor(state.damage/26))].visible=true;say(state.damage>=90?'Jeep wrecked!':'Crash! Jeep damage '+state.damage+'%.');update();}else if(!hit)jeep.position.copy(next);for(let w of wheels)w.rotation.x+=state.speed*dt*2;jeep.position.x=THREE.MathUtils.clamp(jeep.position.x,-52,52);jeep.position.z=THREE.MathUtils.clamp(jeep.position.z,-52,52);player.position.copy(jeep.position);}else if(moving){let f=new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)),r=new THREE.Vector3(Math.cos(state.yaw),0,-Math.sin(state.yaw)),d=f.multiplyScalar(-my).add(r.multiplyScalar(mx)).normalize();let next=player.position.clone().addScaledVector(d,dt*4.2);if(!collide(next,.5))player.position.copy(next);player.rotation.y=Math.atan2(d.x,d.z);}
+const clock=new THREE.Clock();function loop(){requestAnimationFrame(loop);let dt=Math.min(clock.getDelta(),.04),mx=state.x,my=state.y;const elapsed=clock.elapsedTime;updateWorldStreaming();if(keys.w||keys.arrowup)my=-1;if(keys.s||keys.arrowdown)my=1;if(keys.a||keys.arrowleft)mx=-1;if(keys.d||keys.arrowright)mx=1;let active=state.inJeep?jeep:player;let moving=Math.abs(mx)+Math.abs(my)>.08;if(state.inJeep){if(my<0)state.speed=Math.min(15,state.speed+dt*9);else if(my>0)state.speed=Math.max(-5,state.speed-dt*12);else state.speed*=.985;if(mx)jeep.rotation.y-=mx*dt*1.55*Math.max(.35,Math.abs(state.speed)/7);let forward=new THREE.Vector3(Math.sin(jeep.rotation.y),0,Math.cos(jeep.rotation.y));let next=jeep.position.clone().addScaledVector(forward,state.speed*dt);let hit=collide(next,1.25);if(hit&&Math.abs(state.speed)>2){state.damage=Math.min(100,state.damage+Math.ceil(Math.abs(state.speed)*.8));state.speed*=-.28;damageBits[Math.min(3,Math.floor(state.damage/26))].visible=true;say(state.damage>=90?'Jeep wrecked!':'Crash! Jeep damage '+state.damage+'%.');update();}else if(!hit)jeep.position.copy(next);for(let w of wheels)w.rotation.x+=state.speed*dt*2;player.position.copy(jeep.position);}else if(moving){let f=new THREE.Vector3(-Math.sin(state.yaw),0,-Math.cos(state.yaw)),r=new THREE.Vector3(Math.cos(state.yaw),0,-Math.sin(state.yaw)),d=f.multiplyScalar(-my).add(r.multiplyScalar(mx)).normalize();let next=player.position.clone().addScaledVector(d,dt*4.2);if(!collide(next,.5))player.position.copy(next);player.rotation.y=Math.atan2(d.x,d.z);}
 // Subtle wind animation: grass and mist drift independently for a living landscape.
 for(let i=0;i<grassPatches.length;i++){const p=grassPatches[i];p.rotation.z=Math.sin(elapsed*1.35+i*.7)*.035;p.rotation.x=Math.cos(elapsed*1.1+i*.43)*.025;}
 const mp=mist.geometry.attributes.position;for(let i=0;i<mistCount;i++){let z=mp.getZ(i)+dt*.32;if(z>58)z=-58;mp.setZ(i,z);mp.setX(i,mp.getX(i)+Math.sin(elapsed*.18+i)*dt*.08);}mp.needsUpdate=true;
 let dist=player.position.distanceTo(deer.position);deer.position.y=deerStartY+Math.sin(elapsed*2.2)*.025;if(!deerTagged){deer.rotation.z=Math.sin(elapsed*.7)*.012;}
-if(dist<12&&!deerTagged){let away=deer.position.clone().sub(player.position).setY(0).normalize();deer.position.addScaledVector(away,dt*2.2);}else if(dist>12){deer.position.x=deerHome.x+Math.sin(clock.elapsedTime*.22)*1.8;deer.position.z=deerHome.z+Math.cos(clock.elapsedTime*.18)*1.2;}let target=active.position.clone().add(new THREE.Vector3(0,state.inJeep?2.1:1.2,0)),offset=new THREE.Vector3(Math.sin(state.yaw)* (state.inJeep?10:7), (state.inJeep?4:3.2)+state.pitch*4,Math.cos(state.yaw)*(state.inJeep?10:7));camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);document.querySelector('#clock').textContent='07:'+String(30+Math.floor(clock.elapsedTime/12)%30).padStart(2,'0')+' AM';renderer.render(scene,camera);}loop();
+if(dist<12&&!deerTagged){let away=deer.position.clone().sub(player.position).setY(0).normalize();deer.position.addScaledVector(away,dt*2.2);}else if(dist>12){deer.position.x=deerHome.x+Math.sin(clock.elapsedTime*.22)*1.8;deer.position.z=deerHome.z+Math.cos(clock.elapsedTime*.18)*1.2;}let target=active.position.clone().add(new THREE.Vector3(0,state.inJeep?2.1:1.2,0)),offset=new THREE.Vector3(Math.sin(state.yaw)* (state.inJeep?10:7), (state.inJeep?4:3.2)+state.pitch*4,Math.cos(state.yaw)*(state.inJeep?10:7));camera.position.lerp(target.clone().add(offset),1-Math.pow(.001,dt));camera.lookAt(target);document.querySelector('#clock').textContent='07:'+String(30+Math.floor(clock.elapsedTime/12)%30).padStart(2,'0')+' AM';
+const dayPhase=(elapsed/240)%1,dayGlow=Math.max(0,Math.sin(dayPhase*Math.PI*2-.8));
+sun.intensity=.12+1.75*dayGlow;sun.color.setHSL(.09,.38,.72+.12*dayGlow);
+scene.background.setHSL(.57,.18,.12+.36*dayGlow);scene.fog.color.copy(scene.background);scene.fog.density=.0065+.004*(1-dayGlow);
+renderer.render(scene,camera);}loop();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));});
