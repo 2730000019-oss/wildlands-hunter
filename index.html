@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#17251b"><title>Wildlands Hunter</title><link rel="stylesheet" href="./styles.css"></head>
-<body>
-<main id="game"></main>
-<header class="topbar"><div class="brand"><span class="mark">W</span><div><b>WILDLANDS</b><small>FIELD JOURNAL</small></div></div><div class="status">☀ <span id="clock">07:30 AM</span> · FIELD DAY 01</div></header>
-<section class="mission"><small>ACTIVE FIELD TASK</small><h1>Find the forest deer</h1><p>Follow the trail and photograph a deer from a respectful distance.</p><div class="progress"><span id="task">Trail not found</span><span id="count">0 / 1</span></div><div class="bar"><i id="fill"></i></div></section>
-<div class="compass">N</div><div id="hint" class="hint">Explore the clearing to find tracks.</div>
-<footer class="controls"><div id="joy" class="joy"><i id="knob"></i></div><div class="actions"><button id="photo">◎<small>PHOTO</small></button><button id="track">⌕<small>TRACK</small></button></div></footer>
-<div id="toast" class="toast"></div><section id="done" class="done hidden"><article><div class="star">✦</div><small>FIELD TASK COMPLETE</small><h2>Wildlife documented</h2><p>You photographed the deer while respecting its habitat.</p><button id="continue">CONTINUE EXPLORING</button></article></section>
+<body><main id="game"></main>
+<header class="topbar"><div class="brand"><span class="mark">W</span><div><b>WILDLANDS</b><small>FIELD JOURNAL · EXPEDITION 01</small></div></div><div class="status">☀ <span id="clock">07:30 AM</span> · <span id="weather">CLEAR</span></div></header>
+<section class="mission"><small>ACTIVE FIELD TASK</small><h1>Track the forest deer</h1><p>Explore the reserve, follow tracks and use your wildlife scanner from a respectful distance.</p><div class="progress"><span id="task">Find animal tracks</span><span id="count">0 / 3</span></div><div class="bar"><i id="fill"></i></div><div class="stats"><span>◈ SCANNER <b id="ammo">0</b></span><span>🚙 JEEP <b id="condition">100%</b></span></div></section>
+<div class="compass">N</div><div id="hint" class="hint">WASD / joystick to move · drag to look</div>
+<footer class="controls"><div id="joy" class="joy"><i id="knob"></i></div><div class="actions"><button id="vehicle">🚙<small>DRIVE</small></button><button id="math">＋<small>CHARGE</small></button><button id="tag">◎<small>TAG</small></button><button id="track">⌕<small>TRACK</small></button></div></footer>
+<div id="toast" class="toast"></div>
+<section id="quiz" class="overlay hidden"><article><small>FIELD SKILLS · MATH CHALLENGE</small><h2>Combine like terms</h2><p id="question">Solve the expression to earn scanner charges.</p><input id="answer" autocomplete="off" inputmode="text" placeholder="Your simplified answer"><div class="quiz-actions"><button id="submit">CHECK ANSWER</button><button id="closeQuiz" class="secondary">LATER</button></div><p id="feedback" class="feedback"></p></article></section>
+<section id="done" class="overlay hidden"><article><div class="star">✦</div><small>FIELD TASK COMPLETE</small><h2>Wildlife documented</h2><p>You safely observed and tagged the deer. The reserve thanks you.</p><button id="continue">CONTINUE EXPLORING</button></article></section>
 <script type="module" src="./src/main.js"></script></body></html>
